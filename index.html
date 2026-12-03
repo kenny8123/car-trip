@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>選車去旅行</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#fff;
+    --muted:rgba(255,255,255,.72);
+    --glass:rgba(14,18,28,.62);
+    --line:rgba(255,255,255,.16);
+    --accent:#ffd166;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--ink);
+    font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none}
+  #stage{position:fixed;inset:0;overflow:hidden}
+  #world{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .cockpit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+    opacity:0;transform:translateY(55%);transition:opacity .6s ease, transform 2.2s cubic-bezier(.2,.8,.2,1)}
+  .cockpit.on{opacity:1;transform:translateY(0)}
+  #rig{position:absolute;inset:0;pointer-events:none}
+
+  /* 頂部：只有名稱和分頁點 */
+  .top{position:absolute;left:16px;top:14px;display:flex;align-items:center;gap:12px;
+    padding:8px 14px;border-radius:999px;background:var(--glass);backdrop-filter:blur(8px);
+    border:1px solid var(--line);font-size:14px;z-index:5}
+  .top b{font-weight:900;letter-spacing:.06em}
+  .dots{display:flex;gap:6px}
+  .dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.3);border:0;cursor:pointer;padding:0}
+  .dot.cur{background:var(--accent);width:22px;border-radius:6px}
+  .dot.picked{box-shadow:0 0 0 2px #4ade80}
+  #bgm{border:0;border-radius:999px;padding:4px 10px;font:700 13px inherit;font-family:inherit;cursor:pointer;
+    background:rgba(255,209,102,.95);color:#2a1d00}
+  #bgm.off{background:rgba(255,255,255,.18);color:#fff}
+
+  /* 左右箭頭 */
+  .arrow{position:absolute;top:44%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;
+    border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(8px);color:#fff;
+    font-size:26px;cursor:pointer;display:grid;place-items:center;z-index:5;transition:transform .15s, background .15s}
+  .arrow:hover{background:rgba(255,209,102,.9);color:#222}
+  .arrow:active{transform:translateY(-50%) scale(.92)}
+  #prev{left:16px} #next{right:16px}
+
+  /* 片頭：目的地大字 */
+  #splash{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);text-align:center;
+    pointer-events:none;z-index:4;opacity:0;transition:opacity .5s}
+  #splash.on{opacity:1}
+  #splash small{display:block;font-size:15px;letter-spacing:.3em;color:var(--muted);margin-bottom:6px}
+  #splash strong{font-size:clamp(30px,6vw,64px);font-weight:900;letter-spacing:.08em;
+    text-shadow:0 4px 30px rgba(0,0,0,.55)}
+
+  /* 路邊小知識 */
+  #fact{position:absolute;left:16px;top:70px;width:min(340px,calc(100% - 32px));z-index:5;
+    padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.94);color:#1d2330;
+    box-shadow:0 10px 30px rgba(0,0,0,.3);transform:translateX(-120%);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  #fact.on{transform:translateX(0)}
+  #fact .k{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#b7791f;margin-bottom:4px}
+  #fact .k i{font-style:normal;width:22px;height:22px;border-radius:6px;background:#ffd166;color:#5b3d00;
+    display:grid;place-items:center;font-weight:900}
+  #fact h3{font-size:17px;margin-bottom:4px}
+  #fact p{font-size:14px;line-height:1.6;color:#3a4252}
+
+  /* 右下角：車款資料 + 選擇按鈕 */
+  #card{position:absolute;right:16px;bottom:16px;width:300px;z-index:5;padding:16px;border-radius:18px;
+    background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--line);
+    transition:opacity .35s, transform .35s}
+  #card.swap{opacity:0;transform:translateY(12px)}
+  #card .no{font-size:12px;color:var(--muted);letter-spacing:.15em}
+  #card h2{font-size:24px;font-weight:900;margin:2px 0 2px}
+  #card .dest{font-size:14px;color:var(--accent);font-weight:700;margin-bottom:10px}
+  #card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px;margin-bottom:14px}
+  #card dt{color:var(--muted)}
+  #card dd{font-weight:500}
+  #card dd .spd{font-variant-numeric:tabular-nums;font-weight:900}
+  #pick{width:100%;padding:12px;border:0;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;
+    background:var(--accent);color:#2a1d00;font-family:inherit;transition:filter .15s, transform .1s}
+  #pick:hover{filter:brightness(1.08)}
+  #pick:active{transform:scale(.97)}
+  #pick.done{background:#4ade80;color:#06301a}
+
+  /* 選擇後提示 */
+  #toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);z-index:6;
+    padding:22px 30px;border-radius:20px;background:rgba(255,255,255,.96);color:#1d2330;text-align:center;
+    opacity:0;pointer-events:none;transition:opacity .3s, transform .3s;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #toast b{display:block;font-size:22px;margin-bottom:4px}
+  #toast span{font-size:15px;color:#4a5262}
+
+  #fade{position:absolute;inset:0;background:#000;opacity:1;pointer-events:none;z-index:7;transition:opacity .35s}
+
+  @media (max-width:640px){
+    .arrow{width:46px;height:46px;font-size:22px;top:40%}
+    #prev{left:10px} #next{right:10px}
+    #card{left:12px;right:12px;bottom:12px;width:auto;padding:12px 14px}
+    #card h2{font-size:20px}
+    #card dl{grid-template-columns:auto 1fr auto 1fr;font-size:13px;margin-bottom:10px}
+    #fact{top:62px;left:12px;width:calc(100% - 24px);padding:10px 12px}
+    #fact p{font-size:13px}
+    .top{left:12px;top:10px}
+    #splash{top:30%}
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="world"></canvas>
+
+  <div id="rig">
+    <!-- 1. 牛車：坐在車板上，看牛背與稻田 -->
+    <svg class="cockpit" data-id="0" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+      <path d="M0 0H1600V48Q800 150 0 48Z" fill="#d9b25c"/>
+      <path d="M0 48Q800 150 1600 48" stroke="#a9822f" stroke-width="6" fill="none"/>
+      <path d="M0 30Q800 120 1600 30" stroke="#c49a44" stroke-width="3" fill="none" opacity=".7"/>
+      <line x1="560" y1="705" x2="380" y2="900" stroke="#7a5228" stroke-width="26" stroke-linecap="round"/>
+      <line x1="1040" y1="705" x2="1220" y2="900" stroke="#7a5228" stroke-width="26" stroke-linecap="round"/>
+      <g class="ox">
+        <path d="M600 900 C610 760 650 690 800 685 C950 690 990 760 1000 900Z" fill="#7b4a2a"/>
+        <path d="M800 690 C760 760 760 840 780 900 H820 C840 840 840 760 800 690Z" fill="#6a3f23"/>
+        <ellipse cx="800" cy="700" rx="120" ry="40" fill="#8a5631"/>
+        <path d="M748 618 C700 600 660 570 640 535 C680 555 720 575 760 600Z" fill="#efe3c8"/>
+        <path d="M852 618 C900 600 940 570 960 535 C920 555 880 575 840 600Z" fill="#efe3c8"/>
+        <ellipse cx="720" cy="640" rx="34" ry="16" fill="#6a3f23" transform="rotate(-18 720 640)"/>
+        <ellipse cx="880" cy="640" rx="34" ry="16" fill="#6a3f23" transform="rotate(18 880 640)"/>
+        <ellipse cx="800" cy="645" rx="70" ry="58" fill="#7b4a2a"/>
+        <ellipse cx="800" cy="628" rx="40" ry="22" fill="#8a5631"/>
+      </g>
+      <rect x="555" y="690" width="490" height="26" rx="13" fill="#8b5e34"/>
+      <rect x="555" y="690" width="490" height="8" rx="4" fill="#a87543"/>
+      <path d="M690 900 Q720 760 770 690" stroke="#c9a46a" stroke-width="7" fill="none"/>
+      <path d="M910 900 Q880 760 830 690" stroke="#c9a46a" stroke-width="7" fill="none"/>
+      <rect x="0" y="820" width="1600" height="80" fill="#8b5e34"/>
+      <rect x="0" y="820" width="1600" height="12" fill="#a87543"/>
+      <line x1="0" y1="860" x2="1600" y2="860" stroke="#6e4826" stroke-width="3"/>
+      <circle cx="200" cy="845" r="7" fill="#4a3018"/><circle cx="1400" cy="845" r="7" fill="#4a3018"/>
+    </svg>
+
+    <!-- 2. 純電休旅車：簡潔車廂與中控大螢幕 -->
+    <svg class="cockpit" data-id="1" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <linearGradient id="evDash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d313b"/><stop offset="1" stop-color="#0f1116"/></linearGradient>
+      </defs>
+      <path d="M0 0H1600V64Q800 18 0 64Z" fill="#14161b"/>
+      <path d="M0 40L170 40L370 700L0 770Z" fill="#1b1e24"/>
+      <path d="M1600 40L1430 40L1230 700L1600 770Z" fill="#1b1e24"/>
+      <rect x="715" y="62" width="170" height="48" rx="18" fill="#22252c"/>
+      <rect x="727" y="70" width="146" height="32" rx="12" fill="#30384c"/>
+      <path d="M250 770Q800 650 1350 770Z" fill="#e8ecf1"/>
+      <path d="M0 745Q800 655 1600 745V900H0Z" fill="url(#evDash)"/>
+      <path d="M130 746Q800 664 1470 746" stroke="#38bdf8" stroke-width="4" fill="none" opacity=".85"/>
+      <g transform="translate(930 600)">
+        <rect width="400" height="250" rx="18" fill="#0b0e15" stroke="#3a3f4b" stroke-width="4"/>
+        <rect x="12" y="12" width="376" height="170" rx="10" fill="#18202f"/>
+        <path d="M30 150L120 90L210 120L370 40" stroke="#2c3a52" stroke-width="10" fill="none"/>
+        <path d="M60 30L90 170M250 20L280 175M140 20L330 170" stroke="#2c3a52" stroke-width="7" fill="none"/>
+        <path d="M120 165L160 110L250 100L330 50" stroke="#38bdf8" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <path d="M120 150l12 22l-12-6l-12 6z" fill="#fff"/>
+        <circle cx="330" cy="50" r="9" fill="#f472b6"/>
+        <text x="24" y="222" fill="#cbd5e1" font-size="22" font-family="Noto Sans TC">導航・夜市 12 分鐘</text>
+        <text x="376" y="224" fill="#fff" font-size="30" font-weight="900" text-anchor="end" font-family="Noto Sans TC"><tspan class="spd">0</tspan><tspan font-size="16"> km/h</tspan></text>
+      </g>
+      <g transform="translate(560 930)">
+        <circle r="250" fill="none" stroke="#0a0b0f" stroke-width="40"/>
+        <path d="M-235 -40H-70M70 -40H235" stroke="#0a0b0f" stroke-width="34"/>
+        <circle r="75" fill="#1a1c22"/>
+        <circle r="22" fill="#2b2f38"/>
+      </g>
+    </svg>
+
+    <!-- 3. 超級跑車：低矮座艙、轉速錶、抬頭顯示 -->
+    <svg class="cockpit" data-id="2" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <pattern id="carbon" width="16" height="16" patternUnits="userSpaceOnUse">
+          <rect width="16" height="16" fill="#15161a"/><rect width="8" height="8" fill="#1f2026"/><rect x="8" y="8" width="8" height="8" fill="#1f2026"/>
+        </pattern>
+      </defs>
+      <path d="M0 0H1600V110Q800 40 0 110Z" fill="#0d0d10"/>
+      <path d="M0 80L240 80L470 660L0 760Z" fill="#111114"/>
+      <path d="M1600 80L1360 80L1130 660L1600 760Z" fill="#111114"/>
+      <path d="M330 720Q560 600 800 610Q1040 600 1270 720Z" fill="#d61f2c"/>
+      <path d="M520 690Q800 600 1080 690" stroke="#ff5a5f" stroke-width="6" fill="none" opacity=".6"/>
+      <path d="M0 700Q800 625 1600 700V900H0Z" fill="url(#carbon)"/>
+      <path d="M0 700Q800 625 1600 700" stroke="#d61f2c" stroke-width="5" fill="none"/>
+      <g transform="translate(800 720)">
+        <path d="M-130 30A130 130 0 1 1 130 30" fill="#0a0a0d" stroke="#333" stroke-width="6"/>
+        <path d="M70 -95A120 120 0 0 1 122 20" stroke="#ef4444" stroke-width="12" fill="none"/>
+        <line class="needle" x1="0" y1="0" x2="-95" y2="-40" stroke="#ffd166" stroke-width="6" stroke-linecap="round"/>
+        <circle r="10" fill="#ffd166"/>
+        <text y="-28" fill="#fff" font-size="40" font-weight="900" text-anchor="middle" font-family="Noto Sans TC" class="spd">0</text>
+        <text y="0" fill="#9ca3af" font-size="15" text-anchor="middle" font-family="Noto Sans TC">km/h</text>
+      </g>
+      <text x="800" y="470" fill="#7cffb2" font-size="34" font-weight="900" text-anchor="middle" opacity=".8" font-family="Noto Sans TC"><tspan class="spd">0</tspan><tspan font-size="18"> km/h</tspan></text>
+      <g transform="translate(800 980)">
+        <circle r="290" fill="none" stroke="#0b0b0e" stroke-width="48"/>
+        <rect x="-10" y="-314" width="20" height="48" fill="#ef4444"/>
+        <path d="M-270 -30H-90M90 -30H270" stroke="#0b0b0e" stroke-width="40"/>
+        <rect x="-330" y="-140" width="40" height="90" rx="8" fill="#9ca3af"/>
+        <rect x="290" y="-140" width="40" height="90" rx="8" fill="#9ca3af"/>
+        <circle r="90" fill="#1a1a1f"/>
+        <circle r="30" fill="#d61f2c"/>
+      </g>
+    </svg>
+
+    <!-- 4. 越野四驅車：方正車頭、指南針、扶手 -->
+    <svg class="cockpit" data-id="3" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+      <rect x="0" y="0" width="1600" height="56" fill="#2f3324"/>
+      <rect x="0" y="50" width="1600" height="10" fill="#4a4f38"/>
+      <path d="M0 40L140 40L240 705L0 730Z" fill="#3a3f2c"/>
+      <path d="M1600 40L1460 40L1360 705L1600 730Z" fill="#3a3f2c"/>
+      <path d="M230 720L380 600L1220 600L1370 720Z" fill="#6b7445"/>
+      <path d="M380 600L1220 600L1250 625L350 625Z" fill="#7e8852"/>
+      <path d="M800 600L800 720" stroke="#59613a" stroke-width="8"/>
+      <circle cx="470" cy="650" r="9" fill="#3e4428"/><circle cx="1130" cy="650" r="9" fill="#3e4428"/>
+      <rect x="0" y="705" width="1600" height="195" fill="#33342a"/>
+      <rect x="0" y="705" width="1600" height="16" fill="#4b4c3e"/>
+      <g transform="translate(900 700)">
+        <ellipse rx="52" ry="14" cy="22" fill="#222"/>
+        <circle r="38" fill="#e7e2d3" stroke="#222" stroke-width="5"/>
+        <path d="M0 -28L9 0L0 28L-9 0Z" fill="#c0392b"/>
+        <text y="-14" fill="#222" font-size="12" font-weight="900" text-anchor="middle">N</text>
+      </g>
+      <g font-family="Noto Sans TC" text-anchor="middle">
+        <circle cx="420" cy="800" r="56" fill="#111" stroke="#777" stroke-width="5"/>
+        <text x="420" y="808" fill="#fff" font-size="30" font-weight="900" class="spd">0</text>
+        <text x="420" y="832" fill="#9ca3af" font-size="13">km/h</text>
+        <circle cx="630" cy="800" r="56" fill="#111" stroke="#777" stroke-width="5"/>
+        <text x="630" y="808" fill="#ffd166" font-size="26" font-weight="900">4WD</text>
+      </g>
+      <rect x="1140" y="745" width="280" height="34" rx="17" fill="#1e1f19"/>
+      <g transform="translate(525 990)">
+        <circle r="235" fill="none" stroke="#1f1f1f" stroke-width="54"/>
+        <path d="M-215 -10H-60M60 -10H215M0 60V215" stroke="#1f1f1f" stroke-width="42"/>
+        <circle r="70" fill="#2a2a26"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="top"><b>選車去旅行</b><div class="dots" id="dots"></div><button id="bgm" aria-label="背景音樂">♪ 音樂開</button></div>
+  <button class="arrow" id="prev" aria-label="上一款">‹</button>
+  <button class="arrow" id="next" aria-label="下一款">›</button>
+
+  <div id="splash"><small id="splashSmall"></small><strong id="splashBig"></strong></div>
+
+  <div id="fact"><div class="k"><i>知</i>路邊小知識</div><h3 id="factT"></h3><p id="factP"></p></div>
+
+  <div id="card">
+    <div class="no" id="cNo"></div>
+    <h2 id="cName"></h2>
+    <div class="dest" id="cDest"></div>
+    <dl>
+      <dt>時速</dt><dd><span class="spd">0</span> km/h</dd>
+      <dt>動力</dt><dd id="cPower"></dd>
+      <dt>車程</dt><dd id="cTime"></dd>
+      <dt>適合</dt><dd id="cFor"></dd>
+    </dl>
+    <button id="pick">選擇這台車</button>
+  </div>
+
+  <div id="toast"><b id="toastB"></b><span id="toastS"></span></div>
+  <div id="fade"></div>
+</div>
+
+<script>
+/* ================= 四個情景的資料 ================= */
+const SCENES = [
+  {
+    code:'C01', name:'牛車', dest:'田園小村', power:'一頭水牛', time:'約半天', for:'放慢腳步、看風景',
+    kmh:4, speed:1.3, roadW:.26, sway:'ox',
+    groundL:['#79bd47','#6cad3c'], groundR:['#79bd47','#6cad3c'],
+    road:['#c9a46a','#bf9a5f'], edge:['#8fae4a','#86a444'], lane:null, haze:'rgba(233,247,255,',
+    objects:[{t:'tree',side:0,off:[.1,.9],w:4},{t:'hay',side:0,off:[.05,.6],w:3},{t:'house',side:0,off:[.7,1.6],w:1},{t:'scarecrow',side:0,off:[.15,.5],w:1},{t:'chicken',side:0,off:[.03,.35],w:2},{t:'duck',side:0,off:[.05,.4],w:2}],
+    facts:[
+      ['稻田為甚麼有水？','水稻的根需要大量水分，田裏的水還能減少雜草生長，並幫助穩定溫度。'],
+      ['牛車有多快？','牛車每小時大約走 3 至 5 公里，和人步行的速度差不多。'],
+      ['稻草人的用處','稻草人看起來像人，可以嚇走麻雀等雀鳥，保護快要成熟的稻穀。']
+    ]
+  },
+  {
+    code:'C02', name:'純電休旅車', dest:'霓虹城市夜遊', power:'電池＋電動馬達', time:'約 30 分鐘', for:'一家人、城市代步',
+    kmh:50, speed:3.4, roadW:.62, sway:'smooth',
+    groundL:['#2b2e3a','#30333f'], groundR:['#2b2e3a','#30333f'],
+    road:['#22242c','#25272f'], edge:['#e5e7eb','#9ca3af'], lane:'#f8fafc', haze:'rgba(60,30,90,',
+    objects:[{t:'lamp',side:0,off:[.04,.06],w:4},{t:'building',side:0,off:[.3,.6],w:5},{t:'shrub',side:0,off:[.08,.15],w:2},{t:'cat',side:0,off:[.06,.18],w:1},{t:'dog',side:0,off:[.06,.18],w:1}],
+    facts:[
+      ['電動車沒有排氣管','電動車用電池推動馬達，行駛時不會直接排放廢氣，車廂也特別安靜。'],
+      ['減速也能充電','車輛減速時，馬達可以把動能轉回電能存入電池，這叫「再生制動」。'],
+      ['LED 路燈','LED 路燈比傳統路燈更省電，光線也更集中，能減少光線浪費。']
+    ]
+  },
+  {
+    code:'C03', name:'超級跑車', dest:'日落海岸公路', power:'高性能引擎', time:'約 1 小時', for:'追風、看夕陽',
+    kmh:118, speed:6, roadW:.48, sway:'sport',
+    groundL:['#2f5f90','#2b5886'], groundR:['#8a6a4a','#7e6044'],
+    road:['#3a3a40','#36363c'], edge:['#ef4444','#f8fafc'], lane:'#fde68a', haze:'rgba(255,190,130,',
+    objects:[{t:'rail',side:-1,off:[.02,.03],w:5},{t:'palm',side:1,off:[.1,.7],w:4},{t:'rock',side:1,off:[.05,.9],w:2},{t:'seagull',side:0,off:[.05,.8],w:2},{t:'crab',side:1,off:[.03,.3],w:1}],
+    facts:[
+      ['跑車為甚麼這麼矮？','車身低矮可以減少空氣阻力，重心也較低，所以高速過彎時更穩定。'],
+      ['海邊的東西易生鏽','海風帶有鹽分，鹽分會加快金屬生鏽，所以海邊護欄需要經常保養。'],
+      ['夕陽為甚麼是紅色？','黃昏時陽光要穿過較厚的空氣，藍光被散射掉，剩下橙紅色的光。']
+    ]
+  },
+  {
+    code:'C04', name:'越野四驅車', dest:'沙漠綠洲探險', power:'四輪驅動', time:'約 3 小時', for:'探險、露營',
+    kmh:35, speed:2.8, roadW:.3, sway:'bumpy',
+    groundL:['#e6b366','#dcaa5c'], groundR:['#e6b366','#dcaa5c'],
+    road:['#c8955a','#c08d52'], edge:['#d9a35d','#d19b56'], lane:null, haze:'rgba(215,238,250,',
+    objects:[{t:'cactus',side:0,off:[.1,.9],w:4},{t:'rock',side:0,off:[.05,1],w:3},{t:'skull',side:0,off:[.1,.5],w:1},{t:'camel',side:0,off:[.3,1],w:1},{t:'lizard',side:0,off:[.04,.3],w:1}],
+    facts:[
+      ['四驅車的秘密','四輪驅動可以把動力分到四個車輪，在鬆軟的沙地上也能抓緊地面。'],
+      ['仙人掌的刺','仙人掌的刺其實是變了形的葉子，可以減少水分蒸發，也能防止動物啃食。'],
+      ['沙漠日夜溫差大','沙漠空氣乾燥、雲很少，白天十分炎熱，晚上熱量散失快，可能接近冰點。']
+    ]
+  }
+];
+
+/* ================= 畫布與基本設定 ================= */
+const cv = document.getElementById('world'), ctx = cv.getContext('2d');
+let W=0, H=0, DPR=1, bg=null;
+let cur=0, picked=-1;
+let pos=0, curve=0, t=0, introT=0, speedNow=0;
+let objs=[], infoSign=null, factIdx=0, factTimer=0, nextInfoIn=2.5;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  buildBg();
+}
+addEventListener('resize',resize);
+
+/* ---------- 遠景（天空與地平線） ---------- */
+function ridge(c,w,hz,base,amp,color,seed,f){
+  c.fillStyle=color; c.beginPath(); c.moveTo(0,hz);
+  for(let x=0;x<=w;x+=8){
+    const y=hz-base-amp*(Math.sin(x*f+seed)*.5+Math.sin(x*f*2.7+seed*3)*.25+Math.sin(x*f*6.1+seed)*.1+.5);
+    c.lineTo(x,y);
+  }
+  c.lineTo(w,hz); c.closePath(); c.fill();
+}
+function glow(c,x,y,r,col){
+  const g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,col); g.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,7); c.fill();
+}
+function buildBg(){
+  const bw=W+600, hz=H*.5;
+  bg=document.createElement('canvas'); bg.width=bw*DPR; bg.height=hz*DPR+2;
+  const c=bg.getContext('2d'); c.setTransform(DPR,0,0,DPR,0,0);
+  const sky=(stops)=>{const g=c.createLinearGradient(0,0,0,hz); stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s)); c.fillStyle=g; c.fillRect(0,0,bw,hz+1);};
+  if(cur===0){
+    sky(['#6ec3f5','#a9dcfa','#eaf7ff']);
+    glow(c,bw*.68,hz*.32,120,'rgba(255,240,170,.9)'); c.fillStyle='#fff6c9'; c.beginPath(); c.arc(bw*.68,hz*.32,38,0,7); c.fill();
+    c.fillStyle='rgba(255,255,255,.9)';
+    [[.15,.25],[.42,.18],[.85,.3],[.58,.4]].forEach(([x,y])=>{for(let i=0;i<4;i++){c.beginPath();c.ellipse(bw*x+i*34,hz*y+(i%2)*8,46,22,0,0,7);c.fill();}});
+    ridge(c,bw,hz,30,90,'#9fc4cc',1,.004);
+    ridge(c,bw,hz,10,50,'#7fb36a',4,.007);
+    for(let i=0;i<9;i++){const x=rnd(0,bw),y=hz-rnd(6,22);c.fillStyle='#f4efe4';c.fillRect(x,y,14,9);c.fillStyle='#b5523b';c.beginPath();c.moveTo(x-3,y);c.lineTo(x+7,y-7);c.lineTo(x+17,y);c.fill();}
+  } else if(cur===1){
+    sky(['#050817','#141236','#3b1f5c']);
+    for(let i=0;i<140;i++){c.fillStyle=`rgba(255,255,255,${rnd(.3,.9)})`;c.fillRect(rnd(0,bw),rnd(0,hz*.6),1.5,1.5);}
+    c.fillStyle='#f5f3e6'; c.beginPath(); c.arc(bw*.22,hz*.25,26,0,7); c.fill();
+    glow(c,bw*.5,hz,hz*.9,'rgba(255,90,170,.35)');
+    const city=(minH,maxH,col,lit)=>{let x=0;while(x<bw){const w=rnd(30,80),h=rnd(minH,maxH);c.fillStyle=col;c.fillRect(x,hz-h,w,h);
+      for(let yy=hz-h+8;yy<hz-6;yy+=12)for(let xx=x+6;xx<x+w-6;xx+=10){if(Math.random()<lit){c.fillStyle=['#ffd88a','#9be7ff','#ffffff'][Math.floor(Math.random()*3)];c.fillRect(xx,yy,4,6);}}
+      x+=w+rnd(0,8);}};
+    city(60,170,'#1a1d3a',.25); city(30,110,'#0d1024',.35);
+  } else if(cur===2){
+    sky(['#2c3e7a','#c4567a','#ff8a5c','#ffc27a']);
+    glow(c,bw*.32,hz-20,220,'rgba(255,220,150,.85)'); c.fillStyle='#fff1c4'; c.beginPath(); c.arc(bw*.32,hz-16,48,0,7); c.fill();
+    c.fillStyle='rgba(255,210,180,.6)';
+    for(let i=0;i<5;i++){c.fillRect(rnd(0,bw*.5),rnd(hz*.3,hz*.75),rnd(80,200),3);}
+    c.save(); c.beginPath(); c.rect(bw*.52,0,bw,hz); c.clip();
+    ridge(c,bw,hz,10,140,'#6b3445',2,.005); ridge(c,bw,hz,0,60,'#4e2a36',5,.009); c.restore();
+  } else {
+    sky(['#2f8fda','#7cc0ec','#d7eefa']);
+    c.fillStyle='#fff'; c.beginPath(); c.arc(bw*.78,hz*.22,30,0,7); c.fill(); glow(c,bw*.78,hz*.22,110,'rgba(255,255,255,.7)');
+    for(let i=0;i<7;i++){const x=rnd(0,bw),h=rnd(70,140),w=rnd(120,220);
+      c.fillStyle='#9eabc0';c.beginPath();c.moveTo(x-w/2,hz);c.lineTo(x,hz-h);c.lineTo(x+w/2,hz);c.fill();
+      c.fillStyle='#f4f7fb';c.beginPath();c.moveTo(x-w*.14,hz-h*.72);c.lineTo(x,hz-h);c.lineTo(x+w*.14,hz-h*.72);c.lineTo(x+w*.05,hz-h*.66);c.lineTo(x-w*.04,hz-h*.74);c.fill();}
+    ridge(c,bw,hz,6,50,'#e8a95a',3,.006); ridge(c,bw,hz,0,24,'#d8954a',7,.011);
+  }
+}
+
+/* ---------- 路邊景物 ---------- */
+function newObj(d){
+  const sc=SCENES[cur], tot=sc.objects.reduce((s,o)=>s+o.w,0);
+  let r=Math.random()*tot, spec=sc.objects[0];
+  for(const o of sc.objects){if((r-=o.w)<=0){spec=o;break;}}
+  return {d, t:spec.t, side:spec.side||(Math.random()<.5?-1:1), off:rnd(...spec.off), seed:Math.random()};
+}
+function resetWorld(){
+  objs=[]; for(let i=0;i<26;i++) objs.push(newObj(rnd(8,32)));   // 一開始景物都在遠方，慢慢走近
+  infoSign=null; factIdx=0; nextInfoIn=2.6; pos=0; t=0; introT=0; speedNow=SCENES[cur].speed*5;
+}
+
+const S={
+  tree(c,x,y,u,o){c.fillStyle='#6b4423';c.fillRect(x-u*.04,y-u*.4,u*.08,u*.4);
+    c.fillStyle=o.seed>.5?'#3f8a3a':'#4e9a3f';[[0,-.62,.3],[-.17,-.48,.22],[.17,-.48,.22]].forEach(([a,b,r])=>{c.beginPath();c.arc(x+a*u,y+b*u,r*u,0,7);c.fill();});},
+  hay(c,x,y,u){c.fillStyle='#e2b94e';c.beginPath();c.ellipse(x,y-u*.12,u*.2,u*.16,0,Math.PI,0);c.fill();c.fillRect(x-u*.2,y-u*.12,u*.4,u*.12);c.strokeStyle='#b88a2a';c.lineWidth=Math.max(1,u*.012);c.beginPath();c.moveTo(x-u*.2,y-u*.12);c.lineTo(x+u*.2,y-u*.12);c.stroke();},
+  house(c,x,y,u){c.fillStyle='#f4ede0';c.fillRect(x-u*.3,y-u*.35,u*.6,u*.35);c.fillStyle='#b5523b';c.beginPath();c.moveTo(x-u*.38,y-u*.35);c.lineTo(x,y-u*.6);c.lineTo(x+u*.38,y-u*.35);c.fill();c.fillStyle='#6b4423';c.fillRect(x-u*.06,y-u*.2,u*.12,u*.2);},
+  scarecrow(c,x,y,u){c.fillStyle='#7a5228';c.fillRect(x-u*.02,y-u*.6,u*.04,u*.6);c.fillRect(x-u*.22,y-u*.45,u*.44,u*.04);c.fillStyle='#c0392b';c.fillRect(x-u*.12,y-u*.46,u*.24,u*.2);c.fillStyle='#f2d49b';c.beginPath();c.arc(x,y-u*.55,u*.07,0,7);c.fill();c.fillStyle='#d9b25c';c.beginPath();c.ellipse(x,y-u*.6,u*.14,u*.035,0,0,7);c.fill();},
+  lamp(c,x,y,u,o){const s=o.side;c.fillStyle='#5b6170';c.fillRect(x-u*.015,y-u*1.4,u*.03,u*1.4);c.fillRect(x,y-u*1.4,-s*u*.25,u*.03);
+    glow(c,x-s*u*.24,y-u*1.36,u*.35,'rgba(255,230,160,.55)');c.fillStyle='#fff3c4';c.fillRect(x-s*u*.24-u*.05,y-u*1.38,u*.1,u*.04);},
+  building(c,x,y,u,o){const w=u*(.7+o.seed*.5),h=u*(1.8+o.seed*1.6);c.fillStyle=o.seed>.5?'#1b1f38':'#22183a';c.fillRect(x-w/2,y-h,w,h);
+    const cols=Math.max(2,Math.floor(w/(u*.12)));for(let r=0;r<12;r++)for(let k=0;k<cols;k++){if(((r*7+k*13+Math.floor(o.seed*100))%5)<2){c.fillStyle=(r+k)%3?'#ffd88a':'#9be7ff';c.fillRect(x-w/2+u*.06+k*(w-u*.12)/cols,y-h+u*.1+r*h/13,u*.05,u*.07);}}
+    const sign=['#f472b6','#22d3ee','#facc15','#a78bfa'][Math.floor(o.seed*4)];c.fillStyle=sign;c.shadowColor=sign;c.shadowBlur=u*.2;c.fillRect(x-w*.35,y-u*.55,w*.7,u*.14);c.shadowBlur=0;},
+  shrub(c,x,y,u){c.fillStyle='#1f3b2a';c.beginPath();c.ellipse(x,y-u*.08,u*.16,u*.1,0,0,7);c.fill();},
+  rail(c,x,y,u){c.fillStyle='#e5e7eb';c.fillRect(x-u*.02,y-u*.2,u*.04,u*.2);c.fillStyle='#ef4444';c.fillRect(x-u*.02,y-u*.18,u*.04,u*.03);c.fillStyle='#cbd5e1';c.fillRect(x-u*.25,y-u*.16,u*.5,u*.05);},
+  palm(c,x,y,u,o){const lean=(o.seed-.5)*u*.3;c.strokeStyle='#6b4a2e';c.lineWidth=u*.05;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+lean*.2,y-u*.6,x+lean,y-u*1.1);c.stroke();
+    c.strokeStyle='#1f6b4a';c.lineWidth=u*.06;c.lineCap='round';for(let i=0;i<6;i++){const a=i/6*Math.PI*2;c.beginPath();c.moveTo(x+lean,y-u*1.1);c.quadraticCurveTo(x+lean+Math.cos(a)*u*.25,y-u*1.25,x+lean+Math.cos(a)*u*.4,y-u*1.05+Math.abs(Math.sin(a))*u*.1);c.stroke();}c.lineCap='butt';},
+  rock(c,x,y,u,o){c.fillStyle=cur===3?'#b07a45':'#6b5a4e';c.beginPath();c.moveTo(x-u*.22,y);c.lineTo(x-u*.15,y-u*.15*(1+o.seed));c.lineTo(x+u*.05,y-u*.2*(1+o.seed));c.lineTo(x+u*.2,y-u*.06);c.lineTo(x+u*.22,y);c.fill();},
+  cactus(c,x,y,u){c.fillStyle='#3d8a4a';const r=(a,b,w,h)=>{c.beginPath();c.roundRect(x+a*u,y+b*u,w*u,h*u,w*u/2);c.fill();};r(-.05,-.7,.1,.7);r(-.2,-.5,.07,.25);r(-.2,-.32,.17,.06);r(.13,-.6,.07,.3);r(.05,-.36,.15,.06);},
+  skull(c,x,y,u){c.fillStyle='#9c6a3b';c.fillRect(x-u*.02,y-u*.45,u*.04,u*.45);c.fillStyle='#c9965c';c.fillRect(x-u*.2,y-u*.45,u*.4,u*.14);c.fillStyle='#5b3a1b';c.font=`900 ${u*.09}px Noto Sans TC`;c.textAlign='center';c.fillText('綠洲 →',x,y-u*.35);},
+  info(c,x,y,u){c.fillStyle='#4b5563';c.fillRect(x-u*.025,y-u*.75,u*.05,u*.75);c.fillStyle='#ffd166';c.beginPath();c.roundRect(x-u*.2,y-u*.95,u*.4,u*.3,u*.04);c.fill();
+    c.fillStyle='#5b3d00';c.font=`900 ${u*.2}px Noto Sans TC`;c.textAlign='center';c.textBaseline='middle';c.fillText('知',x,y-u*.8);c.textBaseline='alphabetic';},
+  /* ---------- 動物 ---------- */
+  chicken(c,x,y,u,o){const d=o.side>0?-1:1, b=Math.sin(t*6+o.seed*9)>.5?u*.05:0;
+    c.fillStyle='#e0a030';c.fillRect(x-u*.05,y-u*.1,u*.025,u*.1);c.fillRect(x+u*.03,y-u*.1,u*.025,u*.1);
+    c.fillStyle='#ddd';c.beginPath();c.ellipse(x-d*u*.15,y-u*.25,u*.05,u*.09,d*.5,0,7);c.fill();
+    c.fillStyle='#fff';c.beginPath();c.ellipse(x,y-u*.18,u*.15,u*.1,0,0,7);c.fill();
+    c.beginPath();c.arc(x+d*u*.12,y-u*.28+b,u*.065,0,7);c.fill();
+    c.fillStyle='#e53935';c.beginPath();c.arc(x+d*u*.12,y-u*.36+b,u*.03,0,7);c.fill();
+    c.fillStyle='#f5a623';c.beginPath();c.moveTo(x+d*u*.17,y-u*.3+b);c.lineTo(x+d*u*.24,y-u*.28+b);c.lineTo(x+d*u*.17,y-u*.26+b);c.fill();
+    c.fillStyle='#222';c.beginPath();c.arc(x+d*u*.14,y-u*.3+b,u*.012,0,7);c.fill();},
+  duck(c,x,y,u,o){const d=o.side>0?-1:1, w=Math.sin(t*5+o.seed*7)*.12;
+    c.save();c.translate(x,y);c.rotate(w*.4);
+    c.fillStyle='#f5a623';c.fillRect(-u*.05,-u*.05,u*.03,u*.05);c.fillRect(u*.02,-u*.05,u*.03,u*.05);
+    c.fillStyle='#ffd93b';c.beginPath();c.ellipse(0,-u*.13,u*.14,u*.09,0,0,7);c.fill();
+    c.beginPath();c.arc(d*u*.1,-u*.25,u*.07,0,7);c.fill();
+    c.fillStyle='#f28c28';c.beginPath();c.ellipse(d*u*.18,-u*.24,u*.05,u*.02,0,0,7);c.fill();
+    c.fillStyle='#222';c.beginPath();c.arc(d*u*.12,-u*.27,u*.012,0,7);c.fill();c.restore();},
+  cat(c,x,y,u,o){const d=o.side>0?-1:1, sw=Math.sin(t*2.5+o.seed*5);
+    c.strokeStyle='#4b4f5c';c.lineWidth=u*.035;c.lineCap='round';c.beginPath();c.moveTo(x-d*u*.1,y-u*.04);
+    c.quadraticCurveTo(x-d*u*.28,y-u*.1,x-d*u*(.22+sw*.06),y-u*.3);c.stroke();c.lineCap='butt';
+    c.fillStyle='#4b4f5c';c.beginPath();c.ellipse(x,y-u*.13,u*.12,u*.13,0,0,7);c.fill();
+    c.beginPath();c.arc(x,y-u*.32,u*.085,0,7);c.fill();
+    c.beginPath();c.moveTo(x-u*.08,y-u*.36);c.lineTo(x-u*.06,y-u*.45);c.lineTo(x-u*.02,y-u*.39);c.fill();
+    c.beginPath();c.moveTo(x+u*.08,y-u*.36);c.lineTo(x+u*.06,y-u*.45);c.lineTo(x+u*.02,y-u*.39);c.fill();
+    c.fillStyle='#ffe066';c.beginPath();c.arc(x-u*.03,y-u*.33,u*.016,0,7);c.arc(x+u*.03,y-u*.33,u*.016,0,7);c.fill();},
+  dog(c,x,y,u,o){const d=o.side>0?-1:1, wag=Math.sin(t*12+o.seed*5)*.5;
+    c.fillStyle='#b5764a';[-.12,-.06,.06,.12].forEach(k=>c.fillRect(x+k*u-u*.015,y-u*.12,u*.03,u*.12));
+    c.beginPath();c.ellipse(x,y-u*.17,u*.16,u*.07,0,0,7);c.fill();
+    c.save();c.translate(x-d*u*.15,y-u*.2);c.rotate(-d*(.6+wag));c.fillRect(-u*.012,-u*.12,u*.024,u*.12);c.restore();
+    c.beginPath();c.arc(x+d*u*.17,y-u*.27,u*.07,0,7);c.fill();
+    c.fillStyle='#7a4a2a';c.beginPath();c.ellipse(x+d*u*.13,y-u*.27,u*.025,u*.05,0,0,7);c.fill();
+    c.fillStyle='#222';c.beginPath();c.arc(x+d*u*.23,y-u*.27,u*.018,0,7);c.arc(x+d*u*.19,y-u*.29,u*.01,0,7);c.fill();},
+  seagull(c,x,y,u,o){const f=Math.sin(t*7+o.seed*9), yy=y-u*(1+.15*Math.sin(t*1.5+o.seed*6));
+    c.strokeStyle='#f8fafc';c.lineWidth=u*.035;c.lineCap='round';c.beginPath();
+    c.moveTo(x-u*.28,yy-u*.12*f);c.quadraticCurveTo(x-u*.12,yy-u*.12-u*.05*f,x,yy);
+    c.quadraticCurveTo(x+u*.12,yy-u*.12-u*.05*f,x+u*.28,yy-u*.12*f);c.stroke();c.lineCap='butt';
+    c.fillStyle='#fff';c.beginPath();c.ellipse(x,yy+u*.01,u*.06,u*.03,0,0,7);c.fill();
+    c.fillStyle='rgba(0,0,0,.15)';c.beginPath();c.ellipse(x,y-u*.01,u*.12,u*.025,0,0,7);c.fill();},
+  crab(c,x,y,u,o){const s=Math.sin(t*3+o.seed*8)*u*.08, cx=x+s;
+    c.strokeStyle='#c0392b';c.lineWidth=u*.02;for(let k=-1;k<=1;k+=2)for(let j=0;j<3;j++){c.beginPath();c.moveTo(cx+k*u*.06,y-u*.06);c.lineTo(cx+k*u*(.13+j*.02),y-u*(.0+j*.01));c.stroke();}
+    c.fillStyle='#e74c3c';c.beginPath();c.ellipse(cx,y-u*.08,u*.11,u*.06,0,0,7);c.fill();
+    c.beginPath();c.arc(cx-u*.15,y-u*.15,u*.045,0,7);c.arc(cx+u*.15,y-u*.15,u*.045,0,7);c.fill();
+    c.fillStyle='#222';c.beginPath();c.arc(cx-u*.03,y-u*.15,u*.015,0,7);c.arc(cx+u*.03,y-u*.15,u*.015,0,7);c.fill();},
+  camel(c,x,y,u,o){const d=o.side>0?-1:1, st=Math.sin(t*3+o.seed*6)*u*.04;
+    c.fillStyle='#c48a4a';[[-.2,st],[-.12,-st],[.12,st],[.2,-st]].forEach(([k,s])=>c.fillRect(x+k*u-u*.02+s,y-u*.4,u*.04,u*.4));
+    c.fillStyle='#d49a58';c.beginPath();c.ellipse(x,y-u*.47,u*.28,u*.12,0,0,7);c.fill();
+    c.beginPath();c.ellipse(x-d*u*.02,y-u*.58,u*.12,u*.1,0,0,7);c.fill();
+    c.strokeStyle='#d49a58';c.lineWidth=u*.07;c.lineCap='round';c.beginPath();c.moveTo(x+d*u*.22,y-u*.5);c.quadraticCurveTo(x+d*u*.36,y-u*.6,x+d*u*.34,y-u*.78);c.stroke();c.lineCap='butt';
+    c.beginPath();c.ellipse(x+d*u*.39,y-u*.8,u*.08,u*.045,0,0,7);c.fillStyle='#d49a58';c.fill();
+    c.fillStyle='#222';c.beginPath();c.arc(x+d*u*.38,y-u*.82,u*.012,0,7);c.fill();},
+  lizard(c,x,y,u,o){const d=o.side>0?-1:1, s=Math.sin(t*4+o.seed*9), cx=x+(s>.7?d*u*.05:0);
+    c.strokeStyle='#5a8f3a';c.lineWidth=u*.03;c.lineCap='round';c.beginPath();c.moveTo(cx-d*u*.08,y-u*.03);c.quadraticCurveTo(cx-d*u*.2,y-u*.03,cx-d*u*.26,y-u*(.03+.04*s));c.stroke();
+    c.lineWidth=u*.018;[[-.04,1],[.05,1],[-.04,-1],[.05,-1]].forEach(([k,j])=>{c.beginPath();c.moveTo(cx+d*k*u,y-u*.03);c.lineTo(cx+d*k*u+d*u*.02,y-u*(.03-.03*j)+u*.03*(j>0?0:0));c.stroke();});c.lineCap='butt';
+    c.fillStyle='#6fae45';c.beginPath();c.ellipse(cx,y-u*.035,u*.09,u*.03,0,0,7);c.fill();
+    c.beginPath();c.ellipse(cx+d*u*.11,y-u*.04,u*.04,u*.025,0,0,7);c.fill();
+    c.fillStyle='#222';c.beginPath();c.arc(cx+d*u*.12,y-u*.05,u*.008,0,7);c.fill();}
+};
+
+/* ---------- 每格畫面 ---------- */
+function frame(dt){
+  const sc=SCENES[cur];
+  t+=dt; introT=Math.min(1,introT+dt/2.4);
+  const e=1-Math.pow(1-introT,3);
+  // 由遠到近：鏡頭由高處（地平線偏高）降到座位高度，速度由快減到巡航
+  const target=sc.speed;
+  speedNow+= (target*(1+3*(1-e)) - speedNow)*Math.min(1,dt*2);
+  pos+=speedNow*dt;
+  curve+=((Math.sin(t*.12+cur)*.5+Math.sin(t*.05)*.3)*(cur===2?1.3:.8)-curve)*dt*.5;
+
+  let hz=H*(0.30+0.20*e);
+  // 搖晃
+  let sx=0, sy=0, rot=0;
+  if(sc.sway==='ox'){sy=Math.sin(t*3.2)*4; rot=Math.sin(t*1.6)*.8;}
+  else if(sc.sway==='smooth'){sy=Math.sin(t*2)*.8;}
+  else if(sc.sway==='sport'){sy=(Math.random()-.5)*1.4; sx=(Math.random()-.5)*1;}
+  else {sy=Math.sin(t*7)*2.5+(Math.random()<.02?rnd(-8,8):0); rot=Math.sin(t*2.3)*.6;}
+  document.getElementById('rig').style.transform=`translate(${sx}px,${sy}px) rotate(${rot}deg)`;
+  hz-=sy*.5;
+
+  // 天空與遠景
+  const shift=-300-curve*160;
+  ctx.drawImage(bg,shift,hz-bg.height/DPR+1,bg.width/DPR,bg.height/DPR);
+  ctx.fillStyle=sc.groundL[0]; ctx.fillRect(0,hz,W,H-hz);
+
+  const cxAt=p=>W/2+curve*W*.55*(1-p)*(1-p);
+  for(let y=Math.floor(hz);y<H;y++){
+    const p=Math.max(.001,(y-hz)/(H-hz)), d=1/p;
+    const cx=cxAt(p), half=W*sc.roadW*p, s=d>45?0:(Math.floor((d+pos)*1.1)&1);
+    ctx.fillStyle=sc.groundL[s]; ctx.fillRect(0,y,cx,1);
+    ctx.fillStyle=sc.groundR[s]; ctx.fillRect(cx,y,W-cx,1);
+    const ew=half*.09;
+    ctx.fillStyle=sc.edge[s]; ctx.fillRect(cx-half-ew,y,(half+ew)*2,1);
+    ctx.fillStyle=sc.road[s]; ctx.fillRect(cx-half,y,half*2,1);
+    if(sc.lane && d<45 && (Math.floor((d+pos)*.7)&1)){ctx.fillStyle=sc.lane; ctx.fillRect(cx-half*.018,y,half*.036,1);}
+    if(!sc.lane && cur!==1){ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(cx-half*.55,y,half*.12,1);ctx.fillRect(cx+half*.43,y,half*.12,1);}
+  }
+  // 海面上的夕陽倒影
+  if(cur===2){const sxp=(bg.width/DPR)*.32+shift;const g=ctx.createLinearGradient(0,hz,0,hz+H*.18);g.addColorStop(0,'rgba(255,225,160,.55)');g.addColorStop(1,'rgba(255,225,160,0)');ctx.fillStyle=g;
+    for(let i=0;i<14;i++){const yy=hz+i*i*1.1+2, ww=30+i*4;ctx.fillRect(sxp-ww/2+Math.sin(t*2+i)*6,yy,ww,1.5+i*.15);}}
+  // 地平線霧氣
+  const hg=ctx.createLinearGradient(0,hz-2,0,hz+H*.08); hg.addColorStop(0,sc.haze+'.85)'); hg.addColorStop(1,sc.haze+'0)');
+  ctx.fillStyle=hg; ctx.fillRect(0,hz-2,W,H*.08);
+
+  // 景物移動
+  for(const o of objs){o.d-=speedNow*dt; if(o.d<.55){Object.assign(o,newObj(rnd(28,34)));}}
+  // 知識路牌
+  nextInfoIn-=dt;
+  if(!infoSign && nextInfoIn<=0){infoSign={d:Math.min(30,4+sc.speed*6),t:'info',side:1,off:.12,seed:0,shown:false};}
+  if(infoSign){infoSign.d-=speedNow*dt;
+    if(!infoSign.shown && infoSign.d<3.2){infoSign.shown=true; showFact();}
+    if(infoSign.d<.55){infoSign=null; nextInfoIn=7;}}
+
+  const list=infoSign?objs.concat([infoSign]):objs;
+  list.sort((a,b)=>b.d-a.d);
+  for(const o of list){
+    const p=1/o.d; if(p<.025)continue;
+    const y=hz+p*(H-hz), cx=cxAt(p), half=W*sc.roadW*p;
+    const x=cx+o.side*(half*1.09+o.off*W*p*.9), u=p*H*.95;
+    if(x<-u*2||x>W+u*2)continue;
+    ctx.globalAlpha=Math.min(1,(p-.025)*14);
+    S[o.t](ctx,x,y,u,o);
+  }
+  ctx.globalAlpha=1;
+
+  // 速度顯示
+  const k=Math.max(0,Math.round(sc.kmh*speedNow/sc.speed*(cur?1:1)+(cur?Math.sin(t*1.3)*1.5:0)));
+  document.querySelectorAll('.spd').forEach(n=>n.textContent=k);
+  const nd=document.querySelector('.needle'); if(nd&&cur===2){const a=-160+Math.min(1,k/220)*250;const r=95;nd.setAttribute('x2',Math.cos(a*Math.PI/180)*r);nd.setAttribute('y2',Math.sin(a*Math.PI/180)*r);}
+  const ox=document.querySelector('.ox'); if(ox&&cur===0){ox.setAttribute('transform',`translate(0 ${Math.sin(t*3.2)*5}) rotate(${Math.sin(t*1.6)*1.2} 800 800)`);}
+
+  // 小知識卡片計時
+  if(factTimer>0){factTimer-=dt; if(factTimer<=0)document.getElementById('fact').classList.remove('on');}
+}
+
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000); last=now; frame(dt); requestAnimationFrame(loop);}
+
+/* ================= 介面 ================= */
+const $=id=>document.getElementById(id);
+function showFact(){
+  const f=SCENES[cur].facts[factIdx%SCENES[cur].facts.length]; factIdx++;
+  $('factT').textContent=f[0]; $('factP').textContent=f[1];
+  $('fact').classList.add('on'); factTimer=6;
+}
+function renderCard(){
+  const sc=SCENES[cur];
+  $('cNo').textContent=`車款編號 ${sc.code}・第 ${cur+1} / ${SCENES.length} 款`;
+  $('cName').textContent=sc.name; $('cDest').textContent='目的地：'+sc.dest;
+  $('cPower').textContent=sc.power; $('cTime').textContent=sc.time; $('cFor').textContent=sc.for;
+  const p=$('pick'); p.classList.toggle('done',picked===cur); p.textContent=picked===cur?'✓ 已選擇這台車':'選擇這台車';
+  $('dots').innerHTML=SCENES.map((s,i)=>`<button class="dot${i===cur?' cur':''}${i===picked?' picked':''}" aria-label="${s.name}" data-i="${i}"></button>`).join('');
+  document.querySelectorAll('.cockpit').forEach(s=>s.classList.toggle('on',+s.dataset.id===cur));
+}
+let busy=false;
+function go(i){
+  if(busy)return; busy=true;
+  $('fade').style.opacity=1; $('card').classList.add('swap'); $('fact').classList.remove('on'); factTimer=0;
+  document.querySelectorAll('.cockpit').forEach(s=>s.classList.remove('on'));
+  setTimeout(()=>{
+    cur=(i+SCENES.length)%SCENES.length;
+    buildBg(); resetWorld(); renderCard(); if(typeof bgmScene==='function'&&BGM.ctx) bgmScene(cur);
+    $('splashSmall').textContent=SCENES[cur].name+' 帶你去'; $('splashBig').textContent=SCENES[cur].dest;
+    $('splash').classList.add('on'); setTimeout(()=>$('splash').classList.remove('on'),2200);
+    $('fade').style.opacity=0; $('card').classList.remove('swap');
+    setTimeout(()=>busy=false,400);
+  },380);
+}
+/* ================= 選車紀錄 → Google 試算表 =================
+   把 Apps Script 部署後得到的網址貼在下面引號內即可。 */
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjr3pdCq233YZNIcn1RgOIPBJ9X8FuhBEBb_OHw_l51IM_4Q6FjcOQmLB4lRhC1czM/exec';
+
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// 送出紀錄；失敗的紀錄先存在瀏覽器，下次再補送
+async function sendRecords(){
+  if(!SHEET_URL) return false;
+  const queue=store.get('carQueue',[]);
+  while(queue.length){
+    try{
+      await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(queue[0])});
+      queue.shift(); store.set('carQueue',queue);
+    }catch(e){return false;}
+  }
+  return true;
+}
+function pick(){
+  picked=cur; renderCard();
+  const sc=SCENES[cur];
+  const q=store.get('carQueue',[]); q.push({car:sc.code}); store.set('carQueue',q);   // 日期時間由 Apps Script 記錄
+  $('toastB').textContent=`已選擇：${sc.name}（${sc.code}）`;
+  $('toastS').textContent=SHEET_URL?'正在記錄到 Google 試算表…':`出發前往「${sc.dest}」！（尚未連接試算表）`;
+  $('toast').classList.add('on');
+  sendRecords().then(ok=>{
+    if(SHEET_URL) $('toastS').textContent=ok?`已記錄！出發前往「${sc.dest}」`:'網絡未連線，紀錄已暫存，下次會自動補送';
+    setTimeout(()=>$('toast').classList.remove('on'),1800);
+  });
+}
+sendRecords();
+/* ================= 背景音樂（瀏覽器即時合成，每個情景一首） ================= */
+const MUSIC=[
+  { // 牛車・田園：慢板五聲音階，三角波笛聲
+    bpm:84, chords:[[48,'M'],[45,'m'],[41,'M'],[43,'M']],
+    lead:{type:'triangle',g:.2,a:.03,r:.3},
+    mel:[76,0,79,0,81,79,76,0, 72,0,76,74,72,0,0,0, 74,0,76,0,79,0,76,74, 72,0,69,0,67,0,0,0],
+    bass:{type:'sine',g:.28,pat:'x.......x.......'}, pad:{type:'sine',g:.06},
+    drums:{h:'..x...x...x...x.'}, hatG:.035
+  },
+  { // 電動車・霓虹城市：合成器流行
+    bpm:100, chords:[[45,'m'],[41,'M'],[48,'M'],[43,'M']],
+    lead:{type:'square',g:.07,a:.01,r:.15,lp:2500},
+    mel:[76,0,0,74,72,0,69,0, 72,0,0,72,74,0,72,0, 72,0,0,74,76,0,79,0, 74,0,0,0,71,0,0,0],
+    bass:{type:'sawtooth',g:.2,lp:600,pat:'x.o.x.o.x.o.x.o.'}, pad:{type:'sawtooth',g:.04,lp:900},
+    drums:{k:'x.......x.......',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.'}, hatG:.07
+  },
+  { // 跑車・日落海岸：輕快節拍
+    bpm:124, chords:[[50,'M'],[45,'M'],[47,'m'],[43,'M']],
+    lead:{type:'sawtooth',g:.06,a:.01,r:.12,lp:3500},
+    mel:[78,0,81,0,83,0,81,78, 76,0,74,0,76,78,0,0, 78,0,81,0,86,0,83,81, 83,0,81,0,78,0,76,0],
+    bass:{type:'square',g:.13,lp:800,pat:'xx.ox.o.xx.ox.o.'}, pad:{type:'triangle',g:.06},
+    drums:{k:'x...x...x...x...',s:'....x.......x...',h:'..x...x...x...x.'}, hatG:.09
+  },
+  { // 越野車・沙漠：探險鼓聲
+    bpm:92, chords:[[40,'m'],[41,'M'],[40,'m'],[38,'M']],
+    lead:{type:'sawtooth',g:.07,a:.02,r:.2,lp:1800},
+    mel:[76,0,77,0,76,0,74,0, 71,0,0,74,76,0,0,0, 79,0,77,0,76,0,74,76, 77,0,76,0,0,0,0,0],
+    bass:{type:'triangle',g:.32,pat:'x..x..x.x..x..x.'}, pad:{type:'sawtooth',g:.04,lp:700},
+    drums:{k:'x.......x.......',t:'x..x..x.x.....x.',h:'x...x...x...x...'}, hatG:.05
+  }
+];
+const BGM={ctx:null,master:null,bus:null,on:store.get('carBgm',true),scene:-1,step:0,next:0,noise:null};
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function bgmTone(type,f,t,d,g,dest,o={}){
+  const c=BGM.ctx,a=o.a||.01,r=Math.min(o.r||.1,d*.8),os=c.createOscillator(),v=c.createGain();
+  os.type=type; os.frequency.value=f; if(o.det)os.detune.value=o.det;
+  let n=os; if(o.lp){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=o.lp;os.connect(fl);n=fl;}
+  n.connect(v); v.connect(dest);
+  v.gain.setValueAtTime(0,t); v.gain.linearRampToValueAtTime(g,t+a);
+  v.gain.setValueAtTime(g,t+Math.max(a,d-r)); v.gain.linearRampToValueAtTime(0,t+d);
+  os.start(t); os.stop(t+d+.05);
+}
+function bgmNoise(t,d,g,hp,dest){
+  const c=BGM.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),v=c.createGain();
+  s.buffer=BGM.noise; f.type='highpass'; f.frequency.value=hp; s.connect(f); f.connect(v); v.connect(dest);
+  v.gain.setValueAtTime(g,t); v.gain.exponentialRampToValueAtTime(.001,t+d); s.start(t); s.stop(t+d+.02);
+}
+function bgmDrum(f0,f1,t,d,g,dest){
+  const c=BGM.ctx,o=c.createOscillator(),v=c.createGain();
+  o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+d);
+  v.gain.setValueAtTime(g,t); v.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(v); v.connect(dest); o.start(t); o.stop(t+d+.02);
+}
+function bgmStep(m,s,t,spb,bus){
+  const pos=s%16, [root,q]=m.chords[Math.floor(s/16)%m.chords.length];
+  const tri=[0,q==='M'?4:3,7];
+  if(pos===0) tri.forEach((iv,k)=>bgmTone(m.pad.type,mf(root+12+iv),t,spb*16,m.pad.g,bus,{a:.4,r:.8,lp:m.pad.lp,det:k*6-6}));
+  const b=m.bass.pat[pos];
+  if(b!=='.') bgmTone(m.bass.type,mf(root+(b==='o'?12:0)),t,spb*1.8,m.bass.g,bus,{lp:m.bass.lp,r:.08});
+  if(pos%2===0){const n=m.mel[Math.floor(s/2)%m.mel.length]; if(n) bgmTone(m.lead.type,mf(n),t,spb*3,m.lead.g,BGM.delay,m.lead);}
+  const D=m.drums;
+  if(D.k&&D.k[pos]==='x') bgmDrum(150,40,t,.18,.7,bus);
+  if(D.t&&D.t[pos]==='x') bgmDrum(220,90,t,.22,.35,bus);
+  if(D.s&&D.s[pos]==='x') bgmNoise(t,.16,.22,1500,bus);
+  if(D.h&&D.h[pos]==='x') bgmNoise(t,.05,m.hatG,7000,bus);
+}
+function bgmTick(){
+  const c=BGM.ctx; if(!c||BGM.scene<0)return;
+  const m=MUSIC[BGM.scene], spb=60/m.bpm/4;
+  if(BGM.next<c.currentTime) BGM.next=c.currentTime+.05;
+  while(BGM.next<c.currentTime+.15){bgmStep(m,BGM.step,BGM.next,spb,BGM.bus); BGM.next+=spb; BGM.step++;}
+}
+function bgmScene(i){
+  const c=BGM.ctx; if(!c)return;
+  const now=c.currentTime;
+  if(BGM.bus){const old=BGM.bus; old.gain.setTargetAtTime(0,now,.2); setTimeout(()=>old.disconnect(),1500);}
+  const bus=c.createGain(); bus.gain.setValueAtTime(0,now); bus.gain.linearRampToValueAtTime(1,now+1); bus.connect(BGM.master);
+  const dl=c.createDelay(); dl.delayTime.value=60/MUSIC[i].bpm*.75; const fb=c.createGain(); fb.gain.value=.25;
+  const dry=c.createGain(); BGM.delay=dry; dry.connect(bus); dry.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(bus);
+  BGM.bus=bus; BGM.scene=i; BGM.step=0; BGM.next=now+.1;
+}
+function bgmStart(){
+  if(BGM.ctx){ if(BGM.ctx.state==='suspended')BGM.ctx.resume(); return; }
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+  const c=BGM.ctx=new AC();
+  BGM.master=c.createGain(); BGM.master.gain.value=BGM.on?.5:0; BGM.master.connect(c.destination);
+  BGM.noise=c.createBuffer(1,c.sampleRate,c.sampleRate); const d=BGM.noise.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  bgmScene(cur); setInterval(bgmTick,25);
+}
+function bgmLabel(){$('bgm').textContent=BGM.on?'♪ 音樂開':'♪ 音樂關'; $('bgm').classList.toggle('off',!BGM.on);}
+$('bgm').onclick=e=>{e.stopPropagation(); BGM.on=!BGM.on; store.set('carBgm',BGM.on); bgmLabel();
+  bgmStart(); if(BGM.master) BGM.master.gain.setTargetAtTime(BGM.on?.5:0,BGM.ctx.currentTime,.1);};
+bgmLabel();
+// 瀏覽器規定要先有一次點擊或按鍵才可以播放聲音
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,bgmStart,{once:true}));
+
+$('prev').onclick=()=>go(cur-1);
+$('next').onclick=()=>go(cur+1);
+$('pick').onclick=pick;
+$('dots').onclick=e=>{const b=e.target.closest('.dot'); if(b&&+b.dataset.i!==cur)go(+b.dataset.i);};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(cur-1); if(e.key==='ArrowRight')go(cur+1); if(e.key==='Enter')pick();});
+// 手機左右滑動換車
+let sx0=null;
+$('world').addEventListener('pointerdown',e=>sx0=e.clientX);
+addEventListener('pointerup',e=>{if(sx0===null)return; const dx=e.clientX-sx0; sx0=null; if(Math.abs(dx)>50)go(cur+(dx<0?1:-1));});
+
+resize(); resetWorld(); renderCard(); go(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
