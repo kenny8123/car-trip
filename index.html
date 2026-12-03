@@ -37,6 +37,12 @@
   #bgm{border:0;border-radius:999px;padding:4px 10px;font:700 13px inherit;font-family:inherit;cursor:pointer;
     background:rgba(255,209,102,.95);color:#2a1d00}
   #bgm.off{background:rgba(255,255,255,.18);color:#fff}
+  #wb{border:0;border-radius:999px;padding:4px 10px;font:700 13px inherit;font-family:inherit;cursor:pointer;
+    background:rgba(255,255,255,.18);color:#fff}
+  #wb.on{background:#4ade80;color:#05250f}
+  #wbMsg{position:absolute;left:16px;top:58px;z-index:5;padding:6px 12px;border-radius:999px;font-size:13px;
+    background:rgba(5,37,15,.85);color:#bbf7d0;border:1px solid #4ade80;opacity:0;transition:opacity .3s;pointer-events:none}
+  #wbMsg.on{opacity:1}
 
   /* 左右箭頭 */
   .arrow{position:absolute;top:44%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;
@@ -239,7 +245,8 @@
     </svg>
   </div>
 
-  <div class="top"><b>選車去旅行</b><div class="dots" id="dots"></div><button id="bgm" aria-label="背景音樂">♪ 音樂開</button></div>
+  <div class="top"><b>選車去旅行</b><div class="dots" id="dots"></div><button id="bgm" aria-label="背景音樂">♪ 音樂開</button><button id="wb" aria-label="Web:Bit 體感連線">🎮 Web:Bit 體感</button></div>
+  <div id="wbMsg"></div>
   <button class="arrow" id="prev" aria-label="上一款">‹</button>
   <button class="arrow" id="next" aria-label="下一款">›</button>
 
@@ -584,35 +591,55 @@ function go(i){
     setTimeout(()=>busy=false,400);
   },380);
 }
-/* ================= 選車紀錄 → Google 試算表 =================
-   把 Apps Script 部署後得到的網址貼在下面引號內即可。 */
+/* ================= 互動紀錄 → Google 試算表 =================
+   每個互動寫一列：A 日期時間（Apps Script 自動填）｜B 車款編號｜C 互動
+   Apps Script 會回傳「最後一列的號碼」，畫面顯示「第 n 列」，方便在試算表找到最新一筆。 */
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjr3pdCq233YZNIcn1RgOIPBJ9X8FuhBEBb_OHw_l51IM_4Q6FjcOQmLB4lRhC1czM/exec';
 
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
              set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-// 送出紀錄；失敗的紀錄先存在瀏覽器，下次再補送
-async function sendRecords(){
-  if(!SHEET_URL) return false;
-  const queue=store.get('carQueue',[]);
-  while(queue.length){
-    try{
-      await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(queue[0])});
-      queue.shift(); store.set('carQueue',queue);
-    }catch(e){return false;}
-  }
-  return true;
+const Q=store.get('carQueue',[]);   // 未送出的紀錄（斷網時留著，下次補送）
+let sending=null, lastRow=0;
+
+// 按次序逐筆送出；全部送完後回傳最後一列的號碼（失敗回傳 0）
+function sendRecords(){
+  if(!sending) sending=(async()=>{
+    while(Q.length){
+      const {car,action}=Q[0];
+      try{
+        const j=await (await fetch(`${SHEET_URL}?car=${car}&action=${encodeURIComponent(action)}`)).json();
+        if(j.row) lastRow=j.row;
+      }catch(e){ return 0; }
+      Q.shift(); store.set('carQueue',Q);
+    }
+    return lastRow;
+  })().finally(()=>sending=null);
+  return sending;
 }
-function pick(){
+// 記錄一個互動（i＝第幾台車）
+function logAct(i,action){
+  Q.push({car:SCENES[i].code,action}); store.set('carQueue',Q);
+  return sendRecords();
+}
+// 玩家在網頁換車：換畫面＋記錄，右上角提示寫在第幾列
+function userGo(i,how){
+  if(busy) return;
+  const t=(i+SCENES.length)%SCENES.length;
+  go(t);
+  logAct(t,'網頁・'+how).then(n=>n&&note(`📝 已記錄在試算表第 ${n} 列`));
+}
+// 選定車款；Web:Bit 的出發已由 Web:Bit 自己寫入，只需顯示列號
+function pick(how,row){
   picked=cur; renderCard();
-  const sc=SCENES[cur];
-  const q=store.get('carQueue',[]); q.push({car:sc.code}); store.set('carQueue',q);   // 日期時間由 Apps Script 記錄
-  $('toastB').textContent=`已選擇：${sc.name}（${sc.code}）`;
-  $('toastS').textContent=SHEET_URL?'正在記錄到 Google 試算表…':`出發前往「${sc.dest}」！（尚未連接試算表）`;
+  const sc=SCENES[cur], fromWB=how==='webbit';
+  $('toastB').textContent=`${fromWB?'Web:Bit 體感選擇':'已選擇'}：${sc.name}（${sc.code}）`;
+  $('toastS').textContent='正在記錄到 Google 試算表…';
   $('toast').classList.add('on');
-  sendRecords().then(ok=>{
-    if(SHEET_URL) $('toastS').textContent=ok?`已記錄！出發前往「${sc.dest}」`:'網絡未連線，紀錄已暫存，下次會自動補送';
-    setTimeout(()=>$('toast').classList.remove('on'),1800);
+  const saved=fromWB?Promise.resolve(row):logAct(cur,'網頁・選擇這台車'+(how?`（${how}）`:''));
+  saved.then(n=>{
+    $('toastS').textContent=n?`已寫入試算表第 ${n} 列，出發前往「${sc.dest}」`:'網絡未連線，紀錄已暫存，下次自動補送';
+    setTimeout(()=>$('toast').classList.remove('on'),2500);
   });
 }
 sendRecords();
@@ -712,15 +739,42 @@ bgmLabel();
 // 瀏覽器規定要先有一次點擊或按鍵才可以播放聲音
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,bgmStart,{once:true}));
 
-$('prev').onclick=()=>go(cur-1);
-$('next').onclick=()=>go(cur+1);
-$('pick').onclick=pick;
-$('dots').onclick=e=>{const b=e.target.closest('.dot'); if(b&&+b.dataset.i!==cur)go(+b.dataset.i);};
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(cur-1); if(e.key==='ArrowRight')go(cur+1); if(e.key==='Enter')pick();});
+$('prev').onclick=()=>userGo(cur-1,'上一台（按鈕）');
+$('next').onclick=()=>userGo(cur+1,'下一台（按鈕）');
+$('pick').onclick=()=>pick();
+$('dots').onclick=e=>{const b=e.target.closest('.dot'); if(b&&+b.dataset.i!==cur)userGo(+b.dataset.i,'換車（分頁點）');};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')userGo(cur-1,'上一台（鍵盤）'); if(e.key==='ArrowRight')userGo(cur+1,'下一台（鍵盤）'); if(e.key==='Enter')pick('鍵盤');});
 // 手機左右滑動換車
 let sx0=null;
 $('world').addEventListener('pointerdown',e=>sx0=e.clientX);
-addEventListener('pointerup',e=>{if(sx0===null)return; const dx=e.clientX-sx0; sx0=null; if(Math.abs(dx)>50)go(cur+(dx<0?1:-1));});
+addEventListener('pointerup',e=>{if(sx0===null)return; const dx=e.clientX-sx0; sx0=null; if(Math.abs(dx)>50)userGo(cur+(dx<0?1:-1),dx<0?'下一台（滑動）':'上一台（滑動）');});
+
+/* ================= Web:Bit 九軸體感 → 網頁同步 =================
+   Web:Bit 傾斜開發板時會寫入 Google 試算表；網頁每 2 秒讀一次最後一行，跟著換車／出發。 */
+const WB={on:false,row:0,timer:null};
+let noteT=null;
+function note(t){const m=$('wbMsg'); m.textContent=t; m.classList.add('on'); clearTimeout(noteT); noteT=setTimeout(()=>m.classList.remove('on'),3500);}
+// 讀試算表最後一列；有新的 Web:Bit 紀錄就跟著做
+async function wbPoll(){
+  try{
+    const j=await (await fetch(SHEET_URL+'?latest=1',{cache:'no-store'})).json();
+    const isNew=WB.row && j.row>WB.row;           // 第一次只記住位置，不重播舊紀錄
+    WB.row=Math.max(WB.row,j.row||0);
+    if(!isNew || !/^Web:Bit/.test(j.action)) return;
+    const i=SCENES.findIndex(s=>s.code===j.car); if(i<0) return;
+    note(`🎮 ${j.action}：${SCENES[i].name}（第 ${j.row} 列）`);
+    const go2=/出發|選定/.test(j.action)?()=>pick('webbit',j.row):()=>{};
+    if(i!==cur){ go(i); setTimeout(go2,900); } else go2();
+  }catch(e){ note('⚠️ 讀取 Google 試算表失敗，稍後再試'); }
+}
+// 開關「Web:Bit 體感」連線（每 2 秒讀一次）
+function wbSet(on){
+  WB.on=on; WB.row=0; clearInterval(WB.timer);
+  $('wb').classList.toggle('on',on); $('wb').textContent=on?'🎮 體感連線中':'🎮 Web:Bit 體感';
+  if(on){ wbPoll(); WB.timer=setInterval(wbPoll,2000); note('已連線：在 Web:Bit 左右傾斜換車、向前傾斜出發'); }
+  logAct(cur,`網頁・${on?'開啟':'關閉'} Web:Bit 體感連線`);
+}
+$('wb').onclick=e=>{e.stopPropagation(); wbSet(!WB.on);};
 
 resize(); resetWorld(); renderCard(); go(0);
 requestAnimationFrame(loop);
