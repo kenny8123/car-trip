@@ -40,9 +40,45 @@
   #wb{border:0;border-radius:999px;padding:4px 10px;font:700 13px inherit;font-family:inherit;cursor:pointer;
     background:rgba(255,255,255,.18);color:#fff}
   #wb.on{background:#4ade80;color:#05250f}
-  #wbMsg{position:absolute;left:16px;top:58px;z-index:5;padding:6px 12px;border-radius:999px;font-size:13px;
+  #wbMsg{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;z-index:7;white-space:nowrap;padding:6px 12px;border-radius:999px;font-size:13px;
     background:rgba(5,37,15,.85);color:#bbf7d0;border:1px solid #4ade80;opacity:0;transition:opacity .3s;pointer-events:none}
   #wbMsg.on{opacity:1}
+
+  /* 子分頁：每台車四個分頁，網址 #/車號/分頁 可直達 */
+  #tabs{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:5px;
+    border-radius:999px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--line)}
+  #tabs a{padding:6px 14px;border-radius:999px;color:#fff;text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
+  #tabs a.cur{background:var(--accent);color:#2a1d00}
+  #panel{position:absolute;inset:118px 70px 16px;max-width:1000px;margin:0 auto;z-index:5;display:none;flex-direction:column;
+    padding:18px 22px;border-radius:22px;background:rgba(10,14,28,.82);backdrop-filter:blur(10px);border:1px solid var(--line);overflow:hidden}
+  body.sub #panel{display:flex}
+  body.sub #card, body.sub #fact{display:none}
+  #panel header{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+  #panel h2{margin:0;font-size:22px}
+  #panel header small{opacity:.7}
+  #copyLink{margin-left:auto;border:0;border-radius:999px;padding:5px 12px;font:700 13px inherit;font-family:inherit;cursor:pointer;background:rgba(255,255,255,.15);color:#fff}
+  .pgrid{flex:1;min-height:0;display:grid;gap:12px}
+  .pgrid.facts{grid-template-columns:repeat(3,1fr)}
+  .pgrid.items{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+  .pgrid.media{grid-template-columns:2fr 1fr}
+  .pcell{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;
+    border-radius:16px;background:rgba(255,255,255,.07)}
+  .pcell img{flex:1;min-height:0;max-width:100%;object-fit:contain}
+  .pcell b{font-size:15px} .pcell .tag{font-size:12px;opacity:.65}
+  .pgrid.facts .pcell{align-items:flex-start;gap:12px;padding:24px}
+  .pgrid.facts .num{font-size:44px;font-weight:900;color:var(--accent);line-height:1}
+  .pgrid.facts b{font-size:21px}
+  .pgrid.facts p{margin:0;line-height:1.8;font-size:17px;opacity:.9}
+  #bgm,#wb,#tabs a{white-space:nowrap}
+  @media (max-width:760px){
+    .top b{display:none}                                   /* 手機：頂部只留分頁點和按鈕 */
+    body.sub #prev, body.sub #next{display:none}           /* 子分頁用頂部圓點換車，箭頭不擋字 */
+    #tabs{top:56px} #tabs a{padding:5px 9px;font-size:13px}
+    #panel{inset:100px 10px 10px;padding:14px}
+    .pgrid.facts .pcell{padding:12px;gap:4px} .pgrid.facts .num{font-size:24px} .pgrid.facts b{font-size:16px} .pgrid.facts p{font-size:14px;line-height:1.6}
+    .pgrid.facts{grid-template-columns:1fr} .pgrid.items{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,minmax(0,1fr))}
+    .pgrid.media{grid-template-columns:1fr 1fr}
+  }
 
   /* 左右箭頭 */
   .arrow{position:absolute;top:44%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;
@@ -247,6 +283,8 @@
 
   <div class="top"><b>選車去旅行</b><div class="dots" id="dots"></div><button id="bgm" aria-label="背景音樂">♪ 音樂開</button><button id="wb" aria-label="Web:Bit 體感連線">🎮 Web:Bit 體感</button></div>
   <div id="wbMsg"></div>
+  <nav id="tabs" aria-label="子分頁"></nav>
+  <section id="panel" aria-live="polite"></section>
   <button class="arrow" id="prev" aria-label="上一款">‹</button>
   <button class="arrow" id="next" aria-label="下一款">›</button>
 
@@ -276,6 +314,7 @@
 const SCENES = [
   {
     code:'C01', name:'牛車', dest:'田園小村', power:'一頭水牛', time:'約半天', for:'放慢腳步、看風景',
+    gifs:['大樹','禾草堆','農舍','稻草人','雞','小鴨'],      // 子分頁「路邊景物」：4 個介紹物＋2 隻動物
     kmh:4, speed:1.3, roadW:.26, sway:'ox',
     groundL:['#79bd47','#6cad3c'], groundR:['#79bd47','#6cad3c'],
     road:['#c9a46a','#bf9a5f'], edge:['#8fae4a','#86a444'], lane:null, haze:'rgba(233,247,255,',
@@ -288,6 +327,7 @@ const SCENES = [
   },
   {
     code:'C02', name:'純電休旅車', dest:'霓虹城市夜遊', power:'電池＋電動馬達', time:'約 30 分鐘', for:'一家人、城市代步',
+    gifs:['LED路燈','霓虹大樓','行道矮樹','知識路牌','貓','小狗'],
     kmh:50, speed:3.4, roadW:.62, sway:'smooth',
     groundL:['#2b2e3a','#30333f'], groundR:['#2b2e3a','#30333f'],
     road:['#22242c','#25272f'], edge:['#e5e7eb','#9ca3af'], lane:'#f8fafc', haze:'rgba(60,30,90,',
@@ -300,6 +340,7 @@ const SCENES = [
   },
   {
     code:'C03', name:'超級跑車', dest:'日落海岸公路', power:'高性能引擎', time:'約 1 小時', for:'追風、看夕陽',
+    gifs:['海邊護欄','椰子樹','海岸岩石','知識路牌','海鷗','螃蟹'],
     kmh:118, speed:6, roadW:.48, sway:'sport',
     groundL:['#2f5f90','#2b5886'], groundR:['#8a6a4a','#7e6044'],
     road:['#3a3a40','#36363c'], edge:['#ef4444','#f8fafc'], lane:'#fde68a', haze:'rgba(255,190,130,',
@@ -312,6 +353,7 @@ const SCENES = [
   },
   {
     code:'C04', name:'越野四驅車', dest:'沙漠綠洲探險', power:'四輪驅動', time:'約 3 小時', for:'探險、露營',
+    gifs:['仙人掌','沙漠岩石','綠洲路牌','知識路牌','駱駝','蜥蜴'],
     kmh:35, speed:2.8, roadW:.3, sway:'bumpy',
     groundL:['#e6b366','#dcaa5c'], groundR:['#e6b366','#dcaa5c'],
     road:['#c8955a','#c08d52'], edge:['#d9a35d','#d19b56'], lane:null, haze:'rgba(215,238,250,',
@@ -584,7 +626,7 @@ function go(i){
   document.querySelectorAll('.cockpit').forEach(s=>s.classList.remove('on'));
   setTimeout(()=>{
     cur=(i+SCENES.length)%SCENES.length;
-    buildBg(); resetWorld(); renderCard(); if(typeof bgmScene==='function'&&BGM.ctx) bgmScene(cur);
+    buildBg(); resetWorld(); renderCard(); syncRoute(); if(typeof bgmScene==='function'&&BGM.ctx) bgmScene(cur);
     $('splashSmall').textContent=SCENES[cur].name+' 帶你去'; $('splashBig').textContent=SCENES[cur].dest;
     $('splash').classList.add('on'); setTimeout(()=>$('splash').classList.remove('on'),2200);
     $('fade').style.opacity=0; $('card').classList.remove('swap');
@@ -776,7 +818,53 @@ function wbSet(on){
 }
 $('wb').onclick=e=>{e.stopPropagation(); wbSet(!WB.on);};
 
-resize(); resetWorld(); renderCard(); go(0);
+/* ================= 子分頁（網址直達） =================
+   網址格式：#/車號/分頁，例如 #/2/facts ＝ 純電休旅車的「小知識」。
+   換車時保留目前分頁；點分頁、貼上網址、按瀏覽器返回都可以切換。 */
+const TABS={drive:'🚗 駕駛', facts:'💡 小知識', scenery:'🌳 路邊景物', gifs:'🎞️ 動態圖'};
+const GIF_BASE='https://kenny8123.github.io/car-trip/gifs/';
+let tab='drive';
+const tabName=t=>TABS[t].split(' ')[1];   // 去掉圖示，只留中文名
+const gifUrl=(i,file)=>GIF_BASE+encodeURIComponent(`${i+1}-${SCENES[i].name}`)+'/'+encodeURIComponent(file)+'.gif';
+const routeOf=(i,t)=>`#/${i+1}/${t}`;
+
+// 讀網址 → [第幾台, 分頁]；不合法時用目前狀態
+function parseRoute(){
+  const m=location.hash.match(/^#\/(\d)\/(\w+)/);
+  const i=m?+m[1]-1:cur, t=m&&TABS[m[2]]?m[2]:'drive';
+  return [SCENES[i]?i:0, t];
+}
+// 分頁內容（一屏顯示完，不用捲動）
+function panelHTML(i,t){
+  const sc=SCENES[i], cell=(img,name,tag,alt=name)=>`<div class="pcell"><img src="${img}" alt="${alt}">${name?`<b>${name}</b>`:''}<span class="tag">${tag}</span></div>`;
+  if(t==='facts') return `<div class="pgrid facts">${sc.facts.map((f,k)=>`<div class="pcell"><span class="num">${k+1}</span><b>${f[0]}</b><p>${f[1]}</p></div>`).join('')}</div>`;
+  // 動態圖本身已寫上名稱，下面只標示類別
+  if(t==='scenery') return `<div class="pgrid items">${sc.gifs.map((n,k)=>cell(gifUrl(i,k<4?`介紹物${k+1}-${n}`:`動物${k-3}-${n}`),'',k<4?'路邊景物':'路邊動物',n)).join('')}</div>`;
+  return `<div class="pgrid media">${cell(gifUrl(i,'背景'),'情景背景',sc.dest)}${cell(gifUrl(i,'車子'),'車子',sc.name+'（透明背景）')}</div>`;
+}
+// 畫出分頁列和內容，並把網址改成目前位置
+function syncRoute(){
+  history.replaceState(null,'',routeOf(cur,tab));
+  $('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<a href="${routeOf(cur,k)}" class="${k===tab?'cur':''}">${v}</a>`).join('');
+  document.body.classList.toggle('sub',tab!=='drive');
+  if(tab!=='drive') $('panel').innerHTML=`<header><h2>${SCENES[cur].name}・${tabName(tab)}</h2><small>${SCENES[cur].code}｜${SCENES[cur].dest}</small><button id="copyLink">🔗 複製此頁連結</button></header>`+panelHTML(cur,tab);
+}
+// 網址改變（點分頁、貼連結、返回鍵）→ 換到對應的車和分頁
+function applyRoute(how){
+  const [i,t]=parseRoute(), tabChanged=t!==tab;
+  tab=t;
+  if(i!==cur) go(i); else syncRoute();
+  if(how) logAct(i,`網頁・${how}：${SCENES[i].name}／${tabName(t)}`);
+  else if(tabChanged) logAct(i,`網頁・子分頁：${tabName(t)}`);
+}
+addEventListener('hashchange',()=>applyRoute());
+$('panel').onclick=e=>{ if(e.target.id!=='copyLink') return;
+  navigator.clipboard?.writeText(location.href).then(()=>note('🔗 已複製：'+location.href),()=>note(location.href)); };
+
+resize(); resetWorld();
+const deepLink=/^#\/\d\//.test(location.hash);
+[cur,tab]=parseRoute(); renderCard(); go(cur);
+if(deepLink) logAct(cur,`網頁・直接開啟子分頁：${SCENES[cur].name}／${tabName(tab)}`);
 requestAnimationFrame(loop);
 </script>
 </body>

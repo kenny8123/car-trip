@@ -20,6 +20,19 @@
 - 背景音樂：左上角「♪ 音樂」按鈕開關
 - Web:Bit 體感：左上角「🎮 Web:Bit 體感」開啟後，網頁會跟著 Web:Bit 開發板的動作換車／出發
 
+## 子分頁（網址直達）
+
+每台車有四個子分頁，網址格式是 `#/車號/分頁`，貼上連結就會直接打開該位置（換車時會保留目前分頁）：
+
+| 車款 | 🚗 駕駛 | 💡 小知識 | 🌳 路邊景物 | 🎞️ 動態圖 |
+|---|---|---|---|---|
+| C01 牛車 | [#/1/drive](https://kenny8123.github.io/car-trip/#/1/drive) | [#/1/facts](https://kenny8123.github.io/car-trip/#/1/facts) | [#/1/scenery](https://kenny8123.github.io/car-trip/#/1/scenery) | [#/1/gifs](https://kenny8123.github.io/car-trip/#/1/gifs) |
+| C02 純電休旅車 | [#/2/drive](https://kenny8123.github.io/car-trip/#/2/drive) | [#/2/facts](https://kenny8123.github.io/car-trip/#/2/facts) | [#/2/scenery](https://kenny8123.github.io/car-trip/#/2/scenery) | [#/2/gifs](https://kenny8123.github.io/car-trip/#/2/gifs) |
+| C03 超級跑車 | [#/3/drive](https://kenny8123.github.io/car-trip/#/3/drive) | [#/3/facts](https://kenny8123.github.io/car-trip/#/3/facts) | [#/3/scenery](https://kenny8123.github.io/car-trip/#/3/scenery) | [#/3/gifs](https://kenny8123.github.io/car-trip/#/3/gifs) |
+| C04 越野四驅車 | [#/4/drive](https://kenny8123.github.io/car-trip/#/4/drive) | [#/4/facts](https://kenny8123.github.io/car-trip/#/4/facts) | [#/4/scenery](https://kenny8123.github.io/car-trip/#/4/scenery) | [#/4/gifs](https://kenny8123.github.io/car-trip/#/4/gifs) |
+
+切換子分頁也會寫入 Google 試算表（例如「網頁・子分頁：小知識」）。
+
 ## 系統架構
 
 ```
